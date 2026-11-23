@@ -511,5 +511,28 @@ out=$(run NOTPROTON_VARFEAT=1 NP_TEST_VARIANTS=headset)
 ok "usable variant stages" "$(cat "$sys32/d3d11.dll")|$(line "$out" 1)" \
    "ours|steamclient=n;lsteamclient=b;d3d11=n"
 
+reset
+mkdir -p "$work/My Tools"
+printf 'exe\n' > "$work/inject.exe"
+printf 'exe\n' > "$work/My Tools/helper.exe"
+conf 50-test.conf <<EOF
+[NOTPROTON_TESTFEAT]
+label = Test
+section = dev
+on = 1
+companion = ~/inject.exe --attach game.exe
+companion = "~/My Tools/helper.exe"  -v
+companion = ~/missing.exe
+EOF
+out=$(run NOTPROTON_TESTFEAT=1)
+tab=$(printf '\t')
+ok "companions are passed with the path resolved and arguments kept" "$(printf '%s\n' "$out" | grep '^NOTPROTON_COMPANIONS=')" \
+   "NOTPROTON_COMPANIONS=$work/inject.exe$tab--attach game.exe|$work/My Tools/helper.exe$tab-v"
+ok "the companions log sits beside the launch log" "$(printf '%s\n' "$out" | grep '^NOTPROTON_COMPANION_LOG=')" \
+   "NOTPROTON_COMPANION_LOG=$work/notproton-companions.log"
+ok "a missing companion is logged" "$(grep -c 'starts no companion' "$work/log")" "1"
+out=$(run NOTPROTON_TESTFEAT=0)
+ok "an off plugin starts no companions" "$(printf '%s\n' "$out" | grep -c '^NOTPROTON_COMPANION')" "0"
+
 [ "$fail" -eq 0 ] || exit 1
 echo "==> featstagecheck: plugins stage into the prefix and extend the overrides"
