@@ -396,8 +396,8 @@ struct AppInfoToolTests {
     }
 
     private static let starRail: UInt32 = 2_612_745_101
-    private static let mine = "54303850"
-    private static let theirs = "678157147"
+    private static let mine = "1001"
+    private static let theirs = "1002"
 
     private static func shortcuts(
         _ apps: [(UInt32, String)], idKey: String = "appid", nameKey: String = "AppName"
