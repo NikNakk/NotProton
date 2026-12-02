@@ -59,7 +59,8 @@ static char *live_json(void) {
     const char *tools[]  = { "notproton", "notproton-26.3", "notproton-fex-rosetta" };
     const char *builds[] = { "27.0-fex", "26.3.0", "27.0-fex" };
     const char *archs[]  = { "aarch64", "x86_64", "x86_64" };
-    return np_webpatch_live_json(tools, builds, archs, 3);
+    const char *mac[] = { "fexmac", "odd\"name" };
+    return np_webpatch_live_json(tools, builds, archs, 3, mac, 2);
 }
 
 static const char *vars_json(void) {
@@ -701,6 +702,7 @@ int main(void) {
         ok(j && strstr(j, ",\"v\":[{\"k\":\"quoted\",\"l\":\"He said \\\"go\\\" \\\\ onwards\"") != NULL,
            "carries the variant rows");
         ok(j && !strstr(j, "{k:") && !strstr(j, ",l:"), "leaves no bare key");
+        ok(j && strstr(j, ",\"m\":[\"fexmac\",\"odd\\\"name\"]}") != NULL, "carries the tool list");
         free(j);
     }
     np_webpatch_set_tool_builds(NULL, NULL, NULL, 0);
@@ -733,12 +735,12 @@ int main(void) {
         char *j = live_json();
         ok(j && strstr(j, "\"im\":[\"631510\"]") != NULL, "carries the games a plugin improves");
         ok(j && strstr(j, "\"nf\":[\"287700 It crashes.\"]") != NULL, "carries the games a plugin is needed for, with what it fixes");
-        ok(j && strstr(j, ",\"x\":{\"287700\":[\"NOTPROTON_C\"],\"631510\":[\"NOTPROTON_A\",\"NOTPROTON_B\"]}}") != NULL,
+        ok(j && strstr(j, ",\"x\":{\"287700\":[\"NOTPROTON_C\"],\"631510\":[\"NOTPROTON_A\",\"NOTPROTON_B\"]},\"m\":[") != NULL,
            "carries what each game dismissed, once each, and nothing malformed");
         free(j);
         unlink(path);
         j = live_json();
-        ok(j && strstr(j, ",\"x\":{}}") != NULL, "an empty dismissal list without the file");
+        ok(j && strstr(j, ",\"x\":{},\"m\":[") != NULL, "an empty dismissal list without the file");
         free(j);
     }
     write_desc("51-late.conf", "[NOTPROTON_LATE]\nlabel = Late\n");

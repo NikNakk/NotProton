@@ -137,6 +137,7 @@ lsappinfo=/usr/bin/lsappinfo
 osascript=/usr/bin/osascript
 games_arg="  <key>LSApplicationCategoryType</key><string>public.app-category.games</string>"
 # display name, bundle ID, executable, extra keys
+# UIDesignRequiresCompatibility: Wine's title bar is transparent when built with the macOS 26 SDK
 bundle_plist() {
   cat <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -150,6 +151,7 @@ bundle_plist() {
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
   <key>NSHighResolutionCapable</key><true/>
+  <key>UIDesignRequiresCompatibility</key><true/>
   <key>NSPrincipalClass</key><string>NSApplication</string>
   <key>NSMicrophoneUsageDescription</key><string>This game would like to access your microphone.</string>
   <key>NSCameraUsageDescription</key><string>This game would like to access your camera.</string>
@@ -1525,6 +1527,8 @@ if [ "$verb" = waitforexitandrun ] && [ -f "$np_defaults_file" ] && [ -r "$np_de
   done < "$np_defaults_file"
 fi
 [ "${CX_GRAPHICS_BACKEND-}" != auto ] || unset -v CX_GRAPHICS_BACKEND
+# The panel saves this for other tools.
+unset -v NOTPROTON_PLUGIN_LIBS
 
 np_dropped=""
 if [ "${wine_unix##*/}" = aarch64-unix ]; then
@@ -3225,6 +3229,13 @@ if [ -d "$bridge_src" ] && [ -n "$WINEPREFIX" ]; then
   done
   # Needed for CEG 'platform survey'.
   mkdir -p "$WINEPREFIX/drive_c/windows/system32/config" 2>/dev/null || true
+  sys32_steam="$WINEPREFIX/drive_c/windows/system32/steam.exe"
+  if [ -f "$bridge_src/steam.exe" ] && ! cmp -s "$bridge_src/steam.exe" "$sys32_steam" \
+    && ! place_bridge_file steam.exe "$sys32_steam"; then
+    echo "=== could not copy steam.exe to $sys32_steam ===" >> "$log" 2>&1 || true
+    show_alert "Steam files could not be copied" "NotProton could not copy a file into this game's prefix. Open this prefix's notproton-run.log for details."
+    exit 1
+  fi
   verify_runner
   if ! install_lsteamclient_trigger; then
     show_alert "Steam files could not be copied" "NotProton could not copy a file into this game's prefix. Open this prefix's notproton-run.log for details."
@@ -3260,7 +3271,11 @@ case "$verb" in
   *) foreground=0 ;;
 esac
 
-shim_exe="C:\\Program Files (x86)\\Steam\\steam.exe"
+# Proton starts games from system32 except for these.
+case "${SteamGameId-}" in
+  311210|1985810|1549250) shim_exe="c:\\Program Files (x86)\\Steam\\steam.exe" ;;
+  *) shim_exe="c:\\windows\\system32\\steam.exe" ;;
+esac
 
 if [ "$foreground" = 0 ]; then
   trap - EXIT
