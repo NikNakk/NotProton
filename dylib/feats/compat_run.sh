@@ -20,6 +20,61 @@ esac
 np_support="$HOME/Library/Application Support/notproton"
 iconmaker="$np_support/iconmaker"
 
+# notproton-game-settings-1: a per-app settings file written by companion tools.
+# Existing Steam launch options take precedence. Read a fixed set of values as data.
+np_read_game_settings() {
+  np_gs_id=${SteamAppId-}
+  case "$np_gs_id" in
+    ''|0) np_gs_id=${STEAM_COMPAT_DATA_PATH##*/} ;;
+  esac
+  case "$np_gs_id" in ''|0|*[!0-9]*) return 0 ;; esac
+  np_gs_file="$np_support/game-settings/$np_gs_id.conf"
+  [ -f "$np_gs_file" ] && [ -r "$np_gs_file" ] && [ ! -L "$np_gs_file" ] || return 0
+  {
+    IFS= read -r np_gs_header || return 0
+    [ "$np_gs_header" = "# notproton-game-settings-1" ] || return 0
+    while IFS='=' read -r np_gs_key np_gs_value; do
+      case "$np_gs_key=$np_gs_value" in
+        CX_GRAPHICS_BACKEND=dxmt|CX_GRAPHICS_BACKEND=wined3d|\
+        NOTPROTON_THRESHOLD_XR=[01]|NOTPROTON_THRESHOLD_XR_OPENVR=[01]|\
+        NOTPROTON_THRESHOLD_XR_VULKAN=[01]|NOTPROTON_THRESHOLD_XR_OPENGL=[01]|\
+        NOTPROTON_THRESHOLD_XR_FOVEATION=[01]|NOTPROTON_ENV_MWXR_GAZE_FOVEATION_FIXED=[01]|\
+        NOTPROTON_ENV_MWXR_GAZE_FOVEATION_PROFILE=0.25,10,22|\
+        NOTPROTON_ENV_MWXR_GAZE_FOVEATION_PROFILE=0.25,7,18|\
+        NOTPROTON_RUNNER_VARIANT=threshold-xr-bridge|\
+        NOTPROTON_RUNNER_VARIANT=threshold-xr-bridge+threshold-xr-dxmt|\
+        NOTPROTON_RUNNER_VARIANT=threshold-xr-bridge+threshold-xr-vulkan|\
+        NOTPROTON_RUNNER_VARIANT=threshold-xr-bridge+threshold-xr-dxmt+threshold-xr-vulkan)
+          if ! /usr/bin/printenv "$np_gs_key" >/dev/null 2>&1; then
+            export "$np_gs_key=$np_gs_value"
+          fi
+          ;;
+      esac
+    done
+  } < "$np_gs_file"
+}
+np_read_game_settings
+
+# notproton-recording-1: a recorder process may supply a path for this game.
+np_read_recording() {
+  case "$np_gs_id" in ''|0|*[!0-9]*) return 0 ;; esac
+  np_recording="$np_support/game-settings/$np_gs_id.recording"
+  [ -f "$np_recording" ] && [ -r "$np_recording" ] && [ ! -L "$np_recording" ] || return 0
+  IFS=' ' read -r np_record_id np_record_pid np_record_extra < "$np_recording" || return 0
+  case "$np_record_id" in ''|*[!0-9A-Fa-f-]*) return 0 ;; esac
+  case "$np_record_pid" in ''|0|*[!0-9]*) return 0 ;; esac
+  [ "${#np_record_id}" -eq 36 ] && [ -z "$np_record_extra" ] || return 0
+  /bin/kill -0 "$np_record_pid" 2>/dev/null || return 0
+  np_record_dir="$HOME/Library/Application Support/Threshold XR/Recordings/$np_record_id"
+  [ -d "$np_record_dir" ] && [ ! -L "$np_record_dir" ] || return 0
+  if [ -z "${NOTPROTON_ENV_XRT_SESSION_RECORD_DIR+x}" ]; then
+    export NOTPROTON_ENV_XRT_SESSION_RECORD_DIR="$np_record_dir"
+  fi
+}
+np_read_recording
+
+
+
 find_client_root() {
   client_root="$1"
   while [ -n "$client_root" ] && [ "$client_root" != "/" ] && [ ! -d "$client_root/appcache" ]; do
